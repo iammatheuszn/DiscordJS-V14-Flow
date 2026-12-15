@@ -1,22 +1,25 @@
 # Flow
 
-Um bot de Discord para farmar missões pelo token da conta, com painel em **Components V2**. Você conecta a conta, escolhe as missões e acompanha tudo pelo próprio painel.
+Farm de missões do Discord pelo token da conta. O bot mostra as quests disponíveis, roda o progresso e deixa o resultado no painel privado. Também dá pra acompanhar pelo canal de notificações do servidor.
 
 ## O que ele faz
 
-- `/panel` publica o painel principal.
-- **Conectar** salva o token da conta com criptografia.
-- **Auto Quest** mostra a conta, o histórico, as missões abertas e o farm em andamento.
-- As missões podem rodar em paralelo: `1x`, `2x`, `3x`, `5x` ou `50x`.
-- O painel privado é atualizado a cada 5 segundos.
-- O canal de notificações recebe **Em andamento** e depois **Concluído** ou **Falhou**.
-- `configurar` abre o painel de notificações para o dono do bot ou administradores.
+- `/panel` manda o painel no canal.
+- `Conectar` salva o token da conta. O token fica criptografado.
+- `Auto Quest` mostra a conta, o histórico, as missões e o farm atual.
+- Dá pra rodar mais de uma missão ao mesmo tempo, de 1x até 50x.
+- O painel atualiza a cada 5 segundos.
+- No fim, o canal configurado recebe `Concluído` ou `Falhou`.
 
-## Requisitos
+## Antes de rodar
 
-- Node.js **22.4 ou superior**
-- Um token de **conta** do Discord, não de bot
-- Permissões no canal: **Ver canais**, **Enviar mensagens**, **Anexar arquivos** e **Ler histórico**
+Você precisa de:
+
+- Node.js 22.4 ou mais novo.
+- Token de uma conta Discord. Token de bot não serve.
+- Permissão para ver canal, enviar mensagem, anexar arquivo e ler histórico.
+
+A conta também precisa ter acesso às missões. Sem isso, o bot não tem o que farmar.
 
 ## Instalação
 
@@ -27,75 +30,66 @@ npm install
 copy config.json.example config.json
 ```
 
-No Windows, também pode usar o `iniciar.bat` depois de configurar o `config.json`.
+No Linux ou macOS, troque `copy` por `cp`.
 
-## Configuração
+Abra o `config.json` e preencha:
 
-Preencha o `config.json`:
+```json
+{
+  "token": "token do bot",
+  "ownerId": "seu id",
+  "botName": "Flow",
+  "guildId": ""
+}
+```
 
-| Campo | O que é |
-| --- | --- |
-| `token` | Token do bot |
-| `ownerId` | Seu ID do Discord |
-| `botName` | Nome exibido no console e nas notificações. O padrão é `Flow` |
-| `guildId` | Servidor onde os comandos serão registrados. Se ficar vazio, eles são globais |
+`guildId` é opcional. Se deixar vazio, os comandos são globais. Se colocar o ID de um servidor, o registro é só ali.
 
-Depois, inicie:
+Depois:
 
 ```bash
 npm start
 ```
 
-## Como usar
+No Windows também dá pra usar `iniciar.bat`.
 
-1. Use `/panel` no servidor.
-2. Clique em **Conectar** e cole o token da conta.
-3. Clique em **Auto Quest**.
-4. No dashboard, escolha o grupo e clique em **Iniciar**.
-5. Na tela **Escolher Missoes**, selecione as missões, ajuste o paralelo e clique em **Iniciar N missoes**.
-6. Acompanhe o **Farm em andamento**. Se quiser parar, clique em **Parar**.
+## Usando
 
-Ao terminar, o painel mostra **Farm finalizado**, os resultados e o saldo de Orbs com a diferença do farm.
+1. Rode `/panel` no servidor.
+2. Clique em `Conectar` e cole o token da conta.
+3. Abra `Auto Quest`.
+4. Escolha o grupo e clique em `Iniciar`.
+5. Marque as missões, ajuste o paralelo e confirme.
+6. Acompanhe em `Farm em andamento`. Se quiser parar, use `Parar`.
 
-### Configurar notificações
+No fim aparece `Farm finalizado`, com os resultados e a diferença de Orbs.
 
-Digite `configurar` no campo de token do modal **Adicionar Conta - Token**.
+## Configurar notificações
 
-Só o dono do bot ou um administrador do servidor consegue abrir o painel. Quem não tiver permissão recebe `Token formato invalido`.
+Digite `configurar` no campo de token do modal `Adicionar Conta - Token`.
 
-No painel de configuração, escolha o **Canal de notificação**. O select e o botão **Voltar** editam a mesma mensagem.
+Só o dono do bot ou um administrador do servidor abre essa tela. Quem não tiver permissão recebe `Token formato invalido`.
+
+Escolha o canal e pronto. O select e o botão `Voltar` editam a mesma mensagem, sem abrir outra.
 
 ## Segurança
 
-- O token da conta fica em `src/db/accounts.json`, cifrado com AES-256-GCM.
-- A chave fica em `src/db/accounts.key`.
-- O token não aparece em log, painel ou DM.
-- Contas com token revogado são avisadas por DM.
-- O bot não usa Message Content Intent.
-- `configurar` não responde nem faz requisição para quem não é dono ou administrador.
+O token fica em `src/db/accounts.json`, cifrado com AES-256-GCM. A chave fica em `src/db/accounts.key`.
 
-## Limitações
+O token não aparece no painel, nos logs ou em DM. Se a conta tiver o token revogado, o bot avisa por DM.
 
-- O progresso é creditado pela Discord em tempo real. O bot não acelera missões.
-- Missões de jogo podem ser sinalizadas pela Discord. Use por sua conta e risco.
-- As recompensas precisam ser resgatadas no cliente oficial, porque o resgate pede hCaptcha.
-- O bot precisa ficar online enquanto o farm estiver rodando.
+O bot não usa Message Content Intent.
 
-## Estrutura
+## Limites
 
-```text
-index.js
-config.json.example
-iniciar.bat
-src/
-  assets/       imagens e emojis
-  commands/     /panel
-  events/       eventos do bot
-  functions/    painel, login, configuração e missões
-  utils/        contas, notificações, quests, histórico e Components V2
-  db/           dados locais, ignorados pelo git
-```
+O progresso é contado pela Discord em tempo real. Correr com o heartbeat não acelera a missão.
+
+Missão de jogo pode ser vista como automação pela Discord. Use numa conta sua e aceite o risco.
+
+A recompensa não é resgatada pelo bot. O `claim-reward` pede hCaptcha, então isso fica no cliente oficial.
+
+O bot precisa ficar online enquanto o farm roda.
 
 ## Licença
 
-MIT. Veja o arquivo `LICENSE`.
+MIT.
