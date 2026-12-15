@@ -1,7 +1,6 @@
 'use strict';
 
 const { MessageFlags, PermissionFlagsBits } = require('discord.js');
-const notification = require('../utils/notification');
 const { noticePayload, panelPayload, plainNoticePayload } = require('./painel-principal');
 
 async function execute(interaction) {
@@ -27,9 +26,8 @@ async function execute(interaction) {
   }
 
   try {
-    const message = await interaction.channel.send(panelPayload());
+    await interaction.channel.send(panelPayload());
 
-    if (interaction.guildId) notification.setPanel(interaction.guildId, interaction.channelId, message.id);
     await interaction.editReply(noticePayload({
       title: 'Painel enviado com sucesso',
       description: `Publicado em ${interaction.channel}.`,

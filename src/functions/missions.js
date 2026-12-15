@@ -11,7 +11,6 @@ const {
 
 const accounts = require('../utils/accounts-store');
 const history = require('../utils/quest-history');
-const notification = require('../utils/notification');
 const profileStore = require('../utils/profile');
 const quests = require('../utils/quests');
 const v2 = require('../utils/v2');
@@ -60,8 +59,6 @@ function viewOf(userId) {
       startOrbs: null,
       message: null,
       timer: null,
-      log: null,
-      logDone: false,
       syncing: false,
       pending: false,
       ready: false,
@@ -381,20 +378,6 @@ function ensureTicker(view) {
   view.timer.unref?.();
 }
 
-function finishLog(view, snapshot) {
-  if (!view.log || view.logDone) return;
-
-  view.logDone = true;
-
-  const broken = Number(snapshot.failed) > 0 || Boolean(snapshot.error);
-  const aborted = Number(snapshot.aborted) > 0 || Boolean(snapshot.stopping);
-  const detail = aborted
-    ? 'Interrompido antes do fim'
-    : broken ? notification.PRIVATE : `${snapshot.completed} missões concluídas`;
-
-  view.log.finish(broken || aborted ? 'failed' : 'done', detail).catch(() => {});
-}
-
 async function syncView(view, { freshBalance = false } = {}) {
   if (!view.message || !view.ready) return;
   if (view.syncing) {
@@ -606,7 +589,6 @@ function snapshot(view, value) {
   }
 
   view.stats = history.stats(view.account.id);
-  finishLog(view, value);
   syncView(view).catch(() => {});
 }
 
@@ -660,7 +642,6 @@ async function start(interaction) {
   view.ready = false;
   view.finalBalance = null;
   view.startOrbs = view.profile?.orbs ?? null;
-  view.logDone = false;
 
   let current;
 
@@ -682,20 +663,10 @@ async function start(interaction) {
 
   view.message = interaction.message;
 
-  const log = notification.begin(interaction, {
-    tool: 'quests',
-    account: view.account,
-    details: `${queue.length} missões selecionadas`,
-  }).catch(() => null);
-
   await interaction.update(farm(current, view));
   view.ready = true;
-  view.log = await log;
 
-  if (view.final) {
-    finishLog(view, view.final);
-    await syncView(view);
-  }
+  if (view.final) await syncView(view);
 
   ensureTicker(view);
 }

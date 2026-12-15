@@ -1,42 +1,14 @@
 'use strict';
 
-const { MessageFlags, PermissionFlagsBits } = require('discord.js');
+const { MessageFlags } = require('discord.js');
 
 const accounts = require('../utils/accounts-store');
 const accountNotify = require('../utils/account-notify');
-const notification = require('../utils/notification');
-const config = require('../functions/config');
 const login = require('../functions/login');
 const missions = require('../functions/missions');
-const { noticePayload, panelPayload } = require('../functions/painel-principal');
+const { noticePayload } = require('../functions/painel-principal');
 
 const closed = new Set([10062, 40060]);
-
-function admin(interaction) {
-  return interaction.user.id === interaction.client.config.ownerId
-    || Boolean(interaction.memberPermissions?.has(PermissionFlagsBits.Administrator));
-}
-
-async function configure(interaction, selection) {
-  if (!admin(interaction) || !interaction.guildId) {
-    return interaction.reply(noticePayload({
-      title: 'Sem permissão',
-      description: 'Apenas administradores podem configurar a Flow.',
-    }, { ephemeral: true }));
-  }
-
-  await interaction.deferUpdate();
-
-  if (interaction.customId === `${config.CUSTOM}back`) {
-    return interaction.editReply(panelPayload({ ephemeral: true }));
-  }
-
-  if (!selection) return;
-
-  notification.setChannel(interaction.guildId, selection);
-
-  return interaction.editReply(config.panel(interaction.guildId));
-}
 
 async function fail(interaction, error) {
   if (closed.has(error?.code)) return;
@@ -54,10 +26,6 @@ async function fail(interaction, error) {
 
 async function button(interaction) {
   const { customId } = interaction;
-
-  if (customId.startsWith(config.CUSTOM)) {
-    return configure(interaction);
-  }
 
   if (customId === 'flow:panel:connect') {
     return interaction.showModal(login.modal());
@@ -137,12 +105,6 @@ async function button(interaction) {
 
 async function select(interaction) {
   const { customId } = interaction;
-
-  if (customId.startsWith(config.CUSTOM)) {
-    const [value] = interaction.values;
-
-    return configure(interaction, value);
-  }
 
   if (customId === missions.SELECT) {
     return missions.pick(interaction);

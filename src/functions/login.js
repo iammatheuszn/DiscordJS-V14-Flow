@@ -5,7 +5,6 @@ const {
   ContainerBuilder,
   MessageFlags,
   ModalBuilder,
-  PermissionFlagsBits,
   SectionBuilder,
   TextInputBuilder,
   TextInputStyle,
@@ -16,7 +15,6 @@ const accounts = require('../utils/accounts-store');
 const profileStore = require('../utils/profile');
 const rest = require('../utils/rest');
 const v2 = require('../utils/v2');
-const config = require('./config');
 const { plainNoticePayload } = require('./painel-principal');
 
 const MODAL = 'flow:modal:connect';
@@ -96,30 +94,12 @@ function connected({ account, profile }) {
   return v2.payload(container, { ephemeral: true });
 }
 
-function admin(interaction) {
-  return interaction.user.id === interaction.client.config.ownerId
-    || Boolean(interaction.memberPermissions?.has(PermissionFlagsBits.Administrator));
-}
-
 function fromEphemeral(interaction) {
   return Boolean(interaction.message?.flags?.has(MessageFlags.Ephemeral));
 }
 
 async function submit(interaction) {
   const value = interaction.fields.getTextInputValue(TOKEN_FIELD).trim();
-
-  if (value === 'configurar') {
-    if (!admin(interaction) || !interaction.guildId) {
-      return interaction.reply(invalidToken());
-    }
-
-    if (fromEphemeral(interaction)) {
-      await interaction.deferUpdate();
-      return interaction.editReply(config.panel(interaction.guildId));
-    }
-
-    return interaction.reply(config.panel(interaction.guildId));
-  }
 
   if (!value || /\s/.test(value)) return interaction.reply(invalidToken());
 

@@ -1,6 +1,6 @@
 # Flow
 
-Farm de missões do Discord pelo token da conta. O bot mostra as quests disponíveis, roda o progresso e deixa o resultado no painel privado. Também dá pra acompanhar pelo canal de notificações do servidor.
+Farm de missões do Discord pelo token da conta. O bot mostra as quests disponíveis, roda o progresso e deixa o resultado no painel privado.
 
 ## O que ele faz
 
@@ -9,7 +9,6 @@ Farm de missões do Discord pelo token da conta. O bot mostra as quests disponí
 - `Auto Quest` mostra a conta, o histórico, as missões e o farm atual.
 - Dá pra rodar mais de uma missão ao mesmo tempo, de 1x até 50x.
 - O painel atualiza a cada 5 segundos.
-- No fim, o canal configurado recebe `Concluído` ou `Falhou`.
 
 ## Antes de rodar
 
@@ -62,15 +61,7 @@ No Windows também dá pra usar `iniciar.bat`.
 5. Marque as missões, ajuste o paralelo e confirme.
 6. Acompanhe em `Farm em andamento`. Se quiser parar, use `Parar`.
 
-No fim aparece `Farm finalizado`, com os resultados e a diferença de Orbs.
-
-## Configurar notificações
-
-Digite `configurar` no campo de token do modal `Adicionar Conta - Token`.
-
-Só o dono do bot ou um administrador do servidor abre essa tela. Quem não tiver permissão recebe `Token formato invalido`.
-
-Escolha o canal e pronto. O select e o botão `Voltar` editam a mesma mensagem, sem abrir outra.
+No fim aparece `Farm finalizado`, com os resultados e a diferença de Orbs. O acompanhamento fica só no painel privado.
 
 ## Segurança
 
