@@ -17,7 +17,7 @@ const profileStore = require('../utils/profile');
 const rest = require('../utils/rest');
 const v2 = require('../utils/v2');
 const config = require('./config');
-const { panelPayload } = require('./painel-principal');
+const { plainNoticePayload } = require('./painel-principal');
 
 const MODAL = 'flow:modal:connect';
 const TOKEN_FIELD = 'flow:modal:connect:token';
@@ -45,11 +45,10 @@ function loginRequired(user) {
       v2.text('> Conecte uma conta para iniciar.'),
     );
 
-  if (user?.displayAvatarURL) {
-    section.setThumbnailAccessory(new ThumbnailBuilder()
-      .setURL(user.displayAvatarURL({ extension: 'webp', size: 128 }))
-      .setDescription('Imagem'));
-  }
+  section.setThumbnailAccessory(new ThumbnailBuilder()
+    .setURL(user?.displayAvatarURL?.({ extension: 'webp', size: 256 })
+      ?? 'https://cdn.discordapp.com/embed/avatars/0.png')
+    .setDescription('Imagem'));
 
   const container = new ContainerBuilder()
     .addSectionComponents(section)
@@ -64,56 +63,37 @@ function loginRequired(user) {
 }
 
 function invalidToken() {
-  return v2.noticeBox({
-    title: 'Token invalido',
-    description: 'o Discord recusou esse token. copie o token da conta, nao do bot.',
-    accent: v2.RED,
-  });
+  return plainNoticePayload('Token formato invalido', { ephemeral: true });
+}
+
+function number(value) {
+  return Number.isFinite(value) ? value.toLocaleString('pt-BR') : 'Indisponível';
 }
 
 function connected({ account, profile }) {
-  const avatar = profile.avatar;
+  const name = String(profile.displayName ?? profile.username ?? account.username)
+    .replace(/[*_~`|\\<>]/g, '');
+  const section = new SectionBuilder().addTextDisplayComponents(
+    v2.text('### Conta conectada'),
+    v2.text(`> **${name}**\n> @${profile.username}`),
+  );
+
+  section.setThumbnailAccessory(new ThumbnailBuilder()
+    .setURL(profile.avatar || 'https://cdn.discordapp.com/embed/avatars/0.png')
+    .setDescription('Imagem'));
+
+  const created = profile.createdAt ? ` <t:${Math.floor(profile.createdAt / 1000)}:D>` : ' data não informada';
+
   const container = new ContainerBuilder()
-    .addSectionComponents(v2.thumbnail(avatar, 'Imagem')
-      .addTextDisplayComponents(v2.text(`-# Conta conectada\n### ${profile.username}`)))
-    .addSeparatorComponents(v2.divider())
+    .addSectionComponents(section)
+    .addSeparatorComponents(v2.divider({ large: true }))
     .addTextDisplayComponents(v2.text([
-      `**Nitro:** ${profile.nitro}  ·  **Servidores:** ${profile.guilds}`,
-      `-# ${profile.email ?? 'E-mail indisponível'}`,
-      `-# ID \`${account.id}\``,
-    ].join('\n')))
-    .addActionRowComponents(v2.row(
-      v2.button({
-        customId: 'flow:account:disconnect',
-        label: 'Desconectar',
-        style: ButtonStyle.Secondary,
-      }),
-      v2.button({
-        customId: 'flow:account:back',
-        label: 'Voltar',
-        style: ButtonStyle.Secondary,
-      }),
-    ))
-    .addSeparatorComponents(v2.divider())
-    .addTextDisplayComponents(v2.text('-# **Flow** · Gerenciamento da conta'));
+      `> - **ID da conta** · \`${account.id}\``,
+      `> - **Conta criada em** ·${created}`,
+      `> - **Saldo de Orbs** · ${number(profile.orbs)}`,
+    ].join('\n')));
 
   return v2.payload(container, { ephemeral: true });
-}
-
-async function panel(userId) {
-  const [account] = accounts.list(userId);
-
-  if (!account) return panelPayload({ ephemeral: true });
-
-  const token = accounts.getToken(userId, account.id);
-
-  if (!token) return panelPayload({ ephemeral: true });
-
-  const profile = await profileStore.profile(token);
-
-  if (!profile) return panelPayload({ ephemeral: true });
-
-  return connected({ account, profile });
 }
 
 function admin(interaction) {
@@ -161,7 +141,11 @@ async function submit(interaction) {
     }));
   }
 
-  const next = await panel(interaction.user.id);
+  const profile = await profileStore.profile(value);
+
+  if (!profile) return interaction.reply(invalidToken());
+
+  const next = connected({ account: { id: profile.id, username: profile.username }, profile });
 
   if (fromEphemeral(interaction)) {
     await interaction.deferUpdate();
@@ -171,23 +155,13 @@ async function submit(interaction) {
   return interaction.reply(next);
 }
 
-async function disconnect(interaction) {
-  const [account] = accounts.list(interaction.user.id);
-
-  if (account) accounts.remove(interaction.user.id, account.id);
-
-  return interaction.showModal(modal());
-}
-
 module.exports = {
   MODAL,
   TOKEN_FIELD,
   admin,
   connected,
-  disconnect,
   invalidToken,
   loginRequired,
   modal,
-  panel,
   submit,
 };

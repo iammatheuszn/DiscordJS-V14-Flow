@@ -1,6 +1,7 @@
 'use strict';
 
 const accounts = require('./accounts-store');
+const history = require('./quest-history');
 const { describe } = require('./rest');
 
 const ENDPOINT = 'https://discord.com/api/v9';
@@ -228,22 +229,43 @@ function notify(run) {
   } catch {}
 }
 
+function questSnapshot(quest) {
+  return {
+    id: quest.id,
+    name: quest.name,
+    game: quest.game,
+    kind: quest.kind,
+    image: quest.image,
+    progress: quest.progress ?? 0,
+    target: quest.target ?? 0,
+    stage: quest.stage ?? 'running',
+  };
+}
+
 function snapshot(run) {
+  const activeQuests = [...run.active.values()].map(questSnapshot);
+  const primary = activeQuests[0] ?? null;
+
   return {
     active: !run.finished,
     stopping: run.stopping,
     index: run.index,
     total: run.queue.length,
-    name: run.quest?.name ?? null,
-    game: run.quest?.game ?? null,
-    kind: run.quest?.kind ?? null,
-    image: run.quest?.image ?? null,
-    progress: run.quest?.progress ?? 0,
-    target: run.quest?.target ?? 0,
+    parallel: run.parallel,
+    name: primary?.name ?? null,
+    game: primary?.game ?? null,
+    kind: primary?.kind ?? null,
+    image: primary?.image ?? null,
+    progress: primary?.progress ?? 0,
+    target: primary?.target ?? 0,
     stage: run.stage,
     startedAt: run.startedAt,
     error: run.error,
     completed: run.completed,
+    failed: run.failed,
+    aborted: run.aborted,
+    activeQuests,
+    results: run.results.slice(-20),
     finished: run.finished,
   };
 }
@@ -291,78 +313,106 @@ async function finish(run, quest) {
   }).catch(() => null);
 }
 
+async function questRun(run, quest) {
+  if (run.stopping) return;
+
+  run.index += 1;
+  quest.stage = 'preparing';
+  run.active.set(quest.id, quest);
+  history.attempt(run.accountId);
+  notify(run);
+
+  try {
+    if (!quest.enrolled) await enroll(run.token, quest);
+
+    quest.watchStart = Date.now();
+    quest.watchBase = quest.progress;
+    quest.stage = 'running';
+    run.stage = 'running';
+    notify(run);
+
+    let attempts = 0;
+
+    while (!run.stopping && !quest.completed && attempts < MAX_ATTEMPTS) {
+      attempts += 1;
+
+      const done = await step(run, quest);
+
+      if (done) {
+        quest.completed = true;
+        break;
+      }
+
+      notify(run);
+
+      if (run.stopping) break;
+
+      const wait = gap(quest.kind === 'video' ? VIDEO_INTERVAL : GAME_INTERVAL);
+      const remaining = Math.max(0, quest.target - quest.progress) * 1000;
+
+      await sleep(Math.max(750, Math.min(wait, remaining + 250)));
+    }
+
+    if (!run.stopping && !quest.completed) {
+      throw new Error('A missão não foi concluída dentro do tempo limite.');
+    }
+
+    if (!run.stopping) {
+      await finish(run, quest);
+      quest.completed = true;
+      run.completed += 1;
+      history.completed(run.accountId);
+      run.results.push({ id: quest.id, name: quest.name || quest.game, status: 'done' });
+    } else {
+      run.aborted += 1;
+      run.results.push({ id: quest.id, name: quest.name || quest.game, status: 'aborted' });
+    }
+  } catch (error) {
+    run.error = detail(error);
+    run.failed += 1;
+    history.failed(run.accountId);
+    run.results.push({ id: quest.id, name: quest.name || quest.game, status: 'failed', error: run.error });
+  } finally {
+    run.active.delete(quest.id);
+    notify(run);
+  }
+}
+
+async function worker(run) {
+  while (!run.stopping) {
+    const quest = run.queue[run.nextIndex];
+
+    if (!quest) return;
+
+    run.nextIndex += 1;
+    await questRun(run, quest);
+  }
+}
+
 async function loop(run) {
   const guard = await list(run.token).catch(() => null);
 
   if (guard?.blocked) {
     run.error = `Falha: esta conta está com missões suspensas até ${day(guard.blocked)}.`;
     run.stage = 'error';
+    run.finished = true;
     notify(run);
+
+    if (runs.get(run.accountId) === run) runs.delete(run.accountId);
 
     return;
   }
 
-  for (let index = 0; index < run.queue.length; index += 1) {
-    if (run.stopping) break;
+  const workers = Array.from(
+    { length: Math.max(1, Math.min(run.parallel, run.queue.length)) },
+    () => worker(run),
+  );
 
-    const quest = run.queue[index];
-
-    run.index = index + 1;
-    run.quest = quest;
-    run.stage = 'preparing';
-    notify(run);
-
-    try {
-      if (!quest.enrolled) await enroll(run.token, quest);
-
-      quest.watchStart = Date.now();
-      quest.watchBase = quest.progress;
-
-      run.stage = 'running';
-      notify(run);
-
-      let attempts = 0;
-
-      while (!run.stopping && !quest.completed && attempts < MAX_ATTEMPTS) {
-        attempts += 1;
-
-        if (run.stage !== 'running') {
-          run.stage = 'running';
-        }
-
-        const done = await step(run, quest);
-
-        if (done) {
-          quest.completed = true;
-          break;
-        }
-
-        notify(run);
-
-        if (run.stopping) break;
-
-        const wait = gap(quest.kind === 'video' ? VIDEO_INTERVAL : GAME_INTERVAL);
-        const remaining = Math.max(0, quest.target - quest.progress) * 1000;
-
-        await sleep(Math.max(750, Math.min(wait, remaining + 250)));
-      }
-
-      if (!run.stopping) {
-        await finish(run, quest);
-        quest.completed = true;
-        run.completed += 1;
-      }
-    } catch (error) {
-      run.error = detail(error);
-      run.stage = 'error';
-      break;
-    }
-
-    notify(run);
-  }
+  await Promise.all(workers);
 
   if (run.stopping) run.stage = 'stopped';
-  else if (run.stage !== 'error') run.stage = 'done';
+  else if (run.failed > 0) run.stage = 'error';
+  else run.stage = 'done';
 
   run.finished = true;
   notify(run);
@@ -370,28 +420,44 @@ async function loop(run) {
   if (runs.get(run.accountId) === run) runs.delete(run.accountId);
 }
 
-function start({ userId, accountId, queue, onUpdate = null }) {
+function start({ userId, accountId, queue, parallel = 1, onUpdate = null }) {
   if (runs.has(accountId)) throw new Error('Já existe uma missão em andamento nesta conta.');
 
+  if (!Array.isArray(queue) || !queue.length) throw new Error('Nenhuma missão selecionada.');
+
   const token = tokenFor(userId, accountId);
+  const unique = [...new Map(queue.map((quest) => [quest.id, quest])).values()];
+  const links = Math.max(1, Math.min(50, Math.floor(Number(parallel) || 1)));
   const run = {
     userId,
     accountId,
     token,
-    queue: queue.map((quest) => ({ ...quest })),
+    queue: unique.map((quest) => ({ ...quest })),
+    nextIndex: 0,
     index: 0,
-    quest: null,
+    active: new Map(),
+    results: [],
     stage: 'preparing',
     startedAt: Date.now(),
     error: null,
     completed: 0,
+    failed: 0,
+    aborted: 0,
+    parallel: links,
     stopping: false,
     finished: false,
     onUpdate,
   };
 
   runs.set(accountId, run);
-  loop(run).catch(() => null);
+  loop(run).catch((error) => {
+    run.error = detail(error);
+    run.stage = 'error';
+    run.finished = true;
+    notify(run);
+
+    if (runs.get(run.accountId) === run) runs.delete(run.accountId);
+  });
   return snapshot(run);
 }
 

@@ -87,7 +87,7 @@ function thumbnail(url, description) {
   return new SectionBuilder().setThumbnailAccessory(builder);
 }
 
-function button({ customId = null, label = '', emoji = null, style = ButtonStyle.Secondary, url = null }) {
+function button({ customId = null, label = '', emoji = null, style = ButtonStyle.Secondary, url = null, disabled = false }) {
   const builder = new ButtonBuilder().setStyle(style);
   const icon = emoji ? emojis.resolve(emoji) : null;
 
@@ -96,6 +96,7 @@ function button({ customId = null, label = '', emoji = null, style = ButtonStyle
 
   if (label) builder.setLabel(label);
   if (icon) builder.setEmoji(icon);
+  if (disabled) builder.setDisabled(true);
   if (!label && !icon) builder.setLabel('Abrir');
 
   return builder;

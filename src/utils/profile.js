@@ -2,12 +2,40 @@
 
 const rest = require('./rest');
 
+const DISCORD_EPOCH = 1420070400000;
+
 function nitroLabel(type) {
   if (type === 1) return 'nitro classic';
   if (type === 2) return 'nitro';
   if (type === 3) return 'nitro basic';
 
   return 'nenhum';
+}
+
+function createdAt(id) {
+  try {
+    return Number((BigInt(id) >> 22n) + BigInt(DISCORD_EPOCH));
+  } catch {
+    return null;
+  }
+}
+
+function avatarUrl(user) {
+  if (typeof user?.avatar === 'string' && user.avatar) {
+    return `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.${user.avatar.startsWith('a_') ? 'gif' : 'png'}?size=256`;
+  }
+
+  return `https://cdn.discordapp.com/embed/avatars/${Number(user?.id) % 6}.png`;
+}
+
+async function balance(token) {
+  const res = await rest.api(token, '/users/@me/virtual-currency/balance');
+
+  if (!res.ok) return null;
+
+  const value = Number(res.data?.balance);
+
+  return Number.isFinite(value) && value >= 0 ? Math.floor(value) : null;
 }
 
 const premiumCache = new Map();
@@ -30,26 +58,24 @@ async function premium(token) {
 }
 
 async function profile(token) {
-  const [me, guilds] = await Promise.all([
+  const [me, orbs] = await Promise.all([
     rest.api(token, '/users/@me'),
-    rest.api(token, '/users/@me/guilds?limit=200'),
+    balance(token).catch(() => null),
   ]);
 
   if (!me.ok || !me.data?.id) return null;
 
-  const avatar = typeof me.data.avatar === 'string' && me.data.avatar
-    ? `https://cdn.discordapp.com/avatars/${me.data.id}/${me.data.avatar}.png?size=128`
-    : `https://cdn.discordapp.com/embed/avatars/${Number(me.data.id) % 5}.png`;
-
   return {
     id: me.data.id,
     username: me.data.username,
-    avatar,
+    displayName: me.data.global_name || me.data.globalName || me.data.username,
+    avatar: avatarUrl(me.data),
     email: typeof me.data.email === 'string' && me.data.email ? me.data.email : null,
     premium: Number(me.data.premium_type) > 0,
     nitro: nitroLabel(me.data.premium_type),
-    guilds: Array.isArray(guilds.data) ? guilds.data.length : 0,
+    createdAt: createdAt(me.data.id),
+    orbs,
   };
 }
 
-module.exports = { nitroLabel, premium, profile };
+module.exports = { balance, createdAt, nitroLabel, premium, profile };

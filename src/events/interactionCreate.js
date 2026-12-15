@@ -28,11 +28,7 @@ async function configure(interaction, selection) {
   await interaction.deferUpdate();
 
   if (interaction.customId === `${config.CUSTOM}back`) {
-    const [account] = accounts.list(interaction.user.id);
-
-    return interaction.editReply(account
-      ? await login.panel(interaction.user.id)
-      : panelPayload({ ephemeral: true }));
+    return interaction.editReply(panelPayload({ ephemeral: true }));
   }
 
   if (!selection) return;
@@ -64,33 +60,35 @@ async function button(interaction) {
   }
 
   if (customId === 'flow:panel:connect') {
-    const [account] = accounts.list(interaction.user.id);
-
-    if (!account) return interaction.showModal(login.modal());
-
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-
-    return interaction.editReply(await login.panel(interaction.user.id));
+    return interaction.showModal(login.modal());
   }
 
   if (customId === 'flow:panel:autoquest') {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
-    return interaction.editReply(await missions.screen(interaction.user.id, interaction.user));
+    const message = await interaction.editReply(await missions.screen(interaction));
+
+    return missions.attach(interaction, message);
   }
 
   if (customId === 'flow:autoquest:connect') {
     return interaction.showModal(login.modal());
   }
 
-  if (customId === 'flow:account:disconnect') {
-    return login.disconnect(interaction);
+  if (customId === 'flow:quests:open') {
+    return missions.open(interaction);
   }
 
-  if (customId === 'flow:account:back') {
-    await interaction.deferUpdate();
+  if (customId === 'flow:quests:start') {
+    return missions.start(interaction);
+  }
 
-    return interaction.editReply(panelPayload({ ephemeral: true }));
+  if (customId === 'flow:quests:stop') {
+    return missions.stop(interaction);
+  }
+
+  if (customId === 'flow:quests:sync') {
+    return missions.sync(interaction);
   }
 
   if (customId === 'flow:quests:refresh') {
@@ -99,6 +97,14 @@ async function button(interaction) {
 
   if (customId === 'flow:quests:back') {
     return missions.back(interaction);
+  }
+
+  if (customId.startsWith('flow:quests:filter:')) {
+    return missions.filter(interaction);
+  }
+
+  if (customId.startsWith('flow:quests:parallel:')) {
+    return missions.parallel(interaction);
   }
 
   if (customId.startsWith('flow:account:revoked:')) {
@@ -140,6 +146,10 @@ async function select(interaction) {
 
   if (customId === missions.SELECT) {
     return missions.pick(interaction);
+  }
+
+  if (customId === missions.GROUP) {
+    return missions.group(interaction);
   }
 
   return interaction.reply(noticePayload({

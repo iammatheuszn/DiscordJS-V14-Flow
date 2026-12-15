@@ -18,6 +18,15 @@ function panel(guildId, { ephemeral = true, notice = '' } = {}) {
     ? `**Canal atual:** <#${channelId}>`
     : '**Canal atual:** nenhum canal selecionado.';
 
+  const select = new ChannelSelectMenuBuilder()
+    .setCustomId(`${CUSTOM}channel`)
+    .setPlaceholder('Canal de notificação')
+    .setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+    .setMinValues(1)
+    .setMaxValues(1);
+
+  if (channelId) select.setDefaultChannels(channelId);
+
   const container = new ContainerBuilder()
     .addTextDisplayComponents(v2.text('# Configurar'))
     .addSeparatorComponents(v2.divider())
@@ -26,12 +35,7 @@ function panel(guildId, { ephemeral = true, notice = '' } = {}) {
       current,
       ...(notice ? [notice] : []),
     ].join('\n')))
-    .addActionRowComponents(v2.row(new ChannelSelectMenuBuilder()
-      .setCustomId(`${CUSTOM}channel`)
-      .setPlaceholder('Canal de notificação')
-      .setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
-      .setMinValues(1)
-      .setMaxValues(1)))
+    .addActionRowComponents(v2.row(select))
     .addActionRowComponents(v2.row(v2.button({
       customId: `${CUSTOM}back`,
       label: 'Voltar',

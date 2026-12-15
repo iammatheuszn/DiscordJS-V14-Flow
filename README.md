@@ -4,8 +4,8 @@ Bot de Discord em **discord.js v14** para executar missões do Discord pelo toke
 
 - `/panel` publica o painel principal.
 - **Conectar** salva o token da conta (criptografado em disco).
-- **Auto Quest** lista as missões abertas e executa a escolhida.
-- O andamento vai para a DM e para um canal público de notificações.
+- **Auto Quest** abre o dashboard da conta e o seletor de missões.
+- O andamento aparece no painel privado e em um canal público de notificações.
 
 ## Requisitos
 
@@ -57,24 +57,34 @@ Abre o modal **Adicionar Conta - Token**, com o campo **Token do Discord**.
 - Tokens de bot são recusados.
 - O token fica em `src/db/accounts.json`, cifrado com **AES-256-GCM**; a chave fica em `src/db/accounts.key`.
 - Limite de **5 contas** por usuário.
-- **Desconectar** remove a conta e abre o modal novamente.
+- Depois de salvar, a tela **Conta conectada** mostra nome, usuário, ID, data de criação e saldo de Orbs.
 
 ### Auto Quest
 
 Sem conta, mostra a tela `Auto Quest` com o botão **Conectar** (azul).
-Com conta, lista as missões abertas:
 
-- tipo: `Jogar` ou `Assistir`
-- duração em minutos
-- recompensa real da missão (`700 Orbs`, item etc.)
-- **Atualizar missões** e **Voltar**
+Com conta, o dashboard mostra:
 
-Ao selecionar uma missão:
+- nome, usuário, ID, data de criação e saldo de Orbs da conta;
+- **Histórico recente** com tentativas registradas, concluídas e falhas;
+- select de grupo (`Todas as missoes`, `So Videos`, `So Jogos`);
+- botão **Iniciar**, que abre o seletor.
 
-- o bot faz o `enroll` e começa o heartbeat;
-- a DM recebe uma mensagem única, editada durante a execução;
-- o canal de notificação recebe **Em andamento**, que é apagada no fim;
-- no fim, entra **Concluído** ou **Falhou**.
+Na tela **Escolher Missoes**:
+
+- lista de missões abertas, com tipo, duração e recompensa real;
+- marcação `[X]` para as missões selecionadas;
+- filtros **Todas**, **Só vídeos** e **Só jogos**;
+- concorrência **1x**, **2x**, **3x**, **5x** ou **50x (max)**;
+- multi-select para ajustar a seleção manualmente;
+- **Iniciar N missoes**, **Atualizar** e **Voltar**.
+
+Durante a execução:
+
+- **Farm em andamento** mostra `Progresso: X/Y concluidas | Tempo: ... | Paralelo: ...x`, a missão em execução e os resultados recentes;
+- a mensagem privada é atualizada automaticamente a cada 5 segundos;
+- **Parar** interrompe o farm e abre **Farm finalizado**;
+- **Farm finalizado** mostra os resultados e `Orbs: ... (+delta)`, com botão **Atualizar**.
 
 O resgate da recompensa continua no cliente oficial: o `claim-reward` pede hCaptcha e não é automatizado.
 
@@ -85,18 +95,11 @@ O canal público é configurado por servidor em `src/db/notifications.json`.
 Para abrir o painel de configuração, digite `configurar` no campo de token do modal **Adicionar Conta - Token**.
 
 - Só o dono do bot ou um administrador do servidor abre o painel.
-- Qualquer outra pessoa recebe o mesmo aviso de **Token invalido**.
+- Qualquer outra pessoa recebe o mesmo aviso de **Token formato invalido**.
 - O painel tem o select **Canal de notificação** e o botão **Voltar**.
-- Ao escolher o canal, o valor é salvo na hora e o painel é atualizado.
+- Ao escolher o canal, o valor é salvo na hora e o painel edita a mesma mensagem.
 
-Cada execução publica:
-
-```
-# <emoji> Farm Missões
-**Em andamento** no Flow.
-```
-
-No fim, essa mensagem é apagada e substituída por **Concluído** ou **Falhou**, com membro, conta, horário e detalhes.
+Cada execução publica uma mensagem **Em andamento** no Flow. No fim, essa mensagem é apagada e substituída por **Concluído** ou **Falhou**, com membro, conta, horário, detalhes e botão **Abrir Painel**.
 
 ## Estrutura
 
@@ -105,11 +108,11 @@ index.js
 config.json.example
 iniciar.bat
 src/
-  assets/          banners e emojis locais
+  assets/          banner, avatar e emojis locais
   commands/        /panel
   events/          clientReady e interactionCreate
   functions/       painel, login, config, missões
-  utils/           contas, emojis, notificações, motor de quests, Components V2
+  utils/           contas, emojis, notificações, motor de quests, histórico, Components V2
   db/              banco local (ignorado pelo git)
 ```
 
