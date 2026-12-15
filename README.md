@@ -21,8 +21,8 @@ Um bot de Discord para farmar missões pelo token da conta, com painel em **Comp
 ## Instalação
 
 ```bash
-git clone https://github.com/iammatheuszn/DiscordJS-V14-Flow.git
-cd DiscordJS-V14-Flow
+git clone https://github.com/iammatheuszn/Flow-Quest.git
+cd Flow-Quest
 npm install
 copy config.json.example config.json
 ```
