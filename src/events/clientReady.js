@@ -1,5 +1,7 @@
 'use strict';
 
+const fs = require('node:fs');
+const path = require('node:path');
 const {
   ActivityType,
   OAuth2Scopes,
@@ -19,6 +21,10 @@ module.exports = {
     await add(client).catch((error) => console.warn(`[flow] emojis: ${error.message}`));
 
     startUsernameSync(client);
+
+    const avatar = fs.readFileSync(path.join(__dirname, '..', 'assets', 'media', 'flow.webp'));
+
+    await client.user.setAvatar(avatar).catch((error) => console.warn(`[flow] avatar: ${error.message}`));
 
     client.user.setPresence({
       status: 'online',
