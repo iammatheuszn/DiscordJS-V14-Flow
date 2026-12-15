@@ -23,8 +23,8 @@ A conta também precisa ter acesso às missões. Sem isso, o bot não tem o que 
 ## Instalação
 
 ```bash
-git clone https://github.com/iammatheuszn/Flow-Quest.git
-cd Flow-Quest
+git clone https://github.com/iammatheuszn/DiscordJS-V14-Flow-Quest-Bot.git
+cd DiscordJS-V14-Flow-Quest-Bot
 npm install
 copy config.json.example config.json
 ```
