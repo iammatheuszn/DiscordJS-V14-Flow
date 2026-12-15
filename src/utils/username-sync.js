@@ -55,7 +55,7 @@ async function check(client) {
       }
       if (records.every((record) => record.username === username)) continue;
 
-      accounts.rename(records[0].addedById, id, username);
+      accounts.rename(id, username);
       changed.push({ id, from: records[0].username, to: username });
     }
   } finally {
@@ -81,4 +81,4 @@ function start(client) {
   return timer;
 }
 
-module.exports = { check, start, INTERVAL };
+module.exports = { start };

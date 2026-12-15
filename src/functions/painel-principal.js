@@ -78,4 +78,4 @@ function plainNoticePayload(content, { ephemeral = false } = {}) {
   };
 }
 
-module.exports = { INTRO, panelPayload, noticePayload, plainNoticePayload };
+module.exports = { panelPayload, noticePayload, plainNoticePayload };

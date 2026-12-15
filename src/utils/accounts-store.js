@@ -9,7 +9,6 @@ const MAX_ACCOUNTS = 5;
 function createStore(directory) {
   const file = path.join(directory, 'accounts.json');
   const keyFile = path.join(directory, 'accounts.key');
-  const sharedFile = path.join(directory, 'shared-accounts.json');
 
   function read() {
     let data;
@@ -95,69 +94,19 @@ function createStore(directory) {
     ]).toString('utf8');
   }
 
-  function sharedRead() {
-    let data;
-
-    try {
-      data = JSON.parse(fs.readFileSync(sharedFile, 'utf8'));
-    } catch (error) {
-      if (error.code === 'ENOENT') return { version: 1, accounts: {} };
-      throw error;
-    }
-
-    if (data?.version !== 1 || !data.accounts || typeof data.accounts !== 'object') {
-      return { version: 1, accounts: {} };
-    }
-
-    return data;
-  }
-
-  function sharedWrite(data) {
-    fs.mkdirSync(directory, { recursive: true });
-
-    const temporary = `${sharedFile}.${crypto.randomBytes(8).toString('hex')}.tmp`;
-    fs.writeFileSync(temporary, `${JSON.stringify(data, null, 2)}\n`, { flag: 'wx', mode: 0o600 });
-
-    try {
-      fs.renameSync(temporary, sharedFile);
-    } finally {
-      if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
-    }
-  }
-
-  function owned(accountId) {
-    return read().accounts.some((account) => account.id === accountId);
-  }
-
-  function setting(accountId, field) {
-    const shared = sharedRead();
-    const saved = shared.accounts[accountId];
-
-    if (saved && Object.prototype.hasOwnProperty.call(saved, field)) {
-      return structuredClone(saved[field] ?? null);
-    }
-
-    const legacy = read().accounts.find((account) => account.id === accountId)?.[field];
-
-    if (legacy === undefined) return null;
-
-    shared.accounts[accountId] = { ...(saved ?? {}), [field]: structuredClone(legacy) };
-    sharedWrite(shared);
-
-    return structuredClone(legacy ?? null);
-  }
-
-  function setSetting(accountId, field, value) {
-    if (!owned(accountId)) throw new Error('Esta conta não está mais disponível.');
-
-    const shared = sharedRead();
-    shared.accounts[accountId] = { ...(shared.accounts[accountId] ?? {}), [field]: structuredClone(value) };
-    sharedWrite(shared);
-  }
-
   function list(userId) {
-    return read().accounts.filter((account) => account.addedById === userId)
+    return read().accounts
+      .filter((account) => account.addedById === userId)
       .map(({ id, username }) => ({ id, username }));
+  }
+
+  function every() {
+    return read().accounts.map(({ id, username, addedById, addedByUsername }) => ({
+      id,
+      username,
+      addedById,
+      addedByUsername,
+    }));
   }
 
   function save(user, account, token) {
@@ -205,32 +154,10 @@ function createStore(directory) {
     if (remaining.length === data.accounts.length) return false;
 
     write({ ...data, accounts: remaining });
-
-    if (!remaining.some((account) => account.id === accountId)) {
-      const shared = sharedRead();
-
-      if (shared.accounts[accountId]) {
-        delete shared.accounts[accountId];
-        sharedWrite(shared);
-      }
-    }
-
     return true;
   }
 
-  function every() {
-    return read().accounts.map((account) => ({
-      id: account.id,
-      username: account.username,
-      addedById: account.addedById,
-      addedByUsername: account.addedByUsername,
-      richPresence: structuredClone(setting(account.id, 'richPresence') ?? {}),
-      statusRotation: structuredClone(setting(account.id, 'statusRotation') ?? {}),
-      platformSpoofer: structuredClone(setting(account.id, 'platformSpoofer') ?? {}),
-    }));
-  }
-
-  function rename(userId, accountId, username) {
+  function rename(accountId, username) {
     if (!username || typeof username !== 'string') return false;
 
     const data = read();
@@ -249,143 +176,7 @@ function createStore(directory) {
     return true;
   }
 
-  function getWatcher(userId, accountId) {
-    const saved = setting(accountId, 'watcher') ?? {};
-
-    return {
-      active: saved.active === true,
-      targetId: typeof saved.targetId === 'string' ? saved.targetId : null,
-    };
-  }
-
-  function saveWatcher(userId, accountId, patch) {
-    const saved = setting(accountId, 'watcher') ?? {};
-
-    setSetting(accountId, 'watcher', {
-      active: patch.active === true,
-      targetId: typeof patch.targetId === 'string' ? patch.targetId : (saved.targetId ?? null),
-    });
-  }
-
-  function getRichPresence(userId, accountId) {
-    if (!owned(accountId)) return null;
-
-    return structuredClone(setting(accountId, 'richPresence') ?? {});
-  }
-
-  function saveRichPresence(userId, accountId, config) {
-    setSetting(accountId, 'richPresence', config);
-  }
-
-  function getStatusRotation(userId, accountId) {
-    if (!owned(accountId)) return null;
-
-    return structuredClone(setting(accountId, 'statusRotation') ?? {});
-  }
-
-  function saveStatusRotation(userId, accountId, config) {
-    setSetting(accountId, 'statusRotation', config);
-  }
-
-  function getBadgeFarm(userId, accountId) {
-    const saved = setting(accountId, 'badgeFarm') ?? {};
-
-    return {
-      lastRoundAt: Number.isFinite(saved.lastRoundAt) ? saved.lastRoundAt : 0,
-      lastCategory: saved.lastCategory === 'time' || saved.lastCategory === 'variety' ? saved.lastCategory : null,
-      lastTier: typeof saved.lastTier === 'string' ? saved.lastTier : null,
-    };
-  }
-
-  function saveBadgeFarm(userId, accountId, patch) {
-    setSetting(accountId, 'badgeFarm', { ...getBadgeFarm(userId, accountId), ...patch });
-  }
-
-  function getFarmCall(userId, accountId) {
-    const saved = setting(accountId, 'farmCall') ?? {};
-    const text = (value) => (typeof value === 'string' && value ? value : null);
-    const number = (value) => (Number.isFinite(value) && value > 0 ? value : 0);
-
-    return {
-      guildId: text(saved.guildId),
-      guildName: text(saved.guildName),
-      channelId: text(saved.channelId),
-      channelName: text(saved.channelName),
-      selfMute: saved.selfMute !== false,
-      selfDeaf: saved.selfDeaf !== false,
-      autoReconnect: saved.autoReconnect === true,
-      autoLeaveHours: number(saved.autoLeaveHours),
-      smart: saved.smart === true,
-      antiKick: number(saved.antiKick),
-      rotateChannels: Array.isArray(saved.rotateChannels)
-        ? saved.rotateChannels.filter((item) => typeof item === 'string')
-        : [],
-      rotateMinutes: number(saved.rotateMinutes),
-      reportMinutes: number(saved.reportMinutes),
-    };
-  }
-
-  function saveFarmCall(userId, accountId, patch) {
-    const merged = { ...getFarmCall(userId, accountId), ...patch };
-
-    setSetting(accountId, 'farmCall', merged);
-
-    return merged;
-  }
-
-  function getProfilePrivacy(userId, accountId) {
-    const visibility = setting(accountId, 'profilePrivacy')?.visibility;
-
-    return { visibility: ['private', 'group', 'public'].includes(visibility) ? visibility : 'public' };
-  }
-
-  function saveProfilePrivacy(userId, accountId, visibility) {
-    setSetting(accountId, 'profilePrivacy', { visibility });
-  }
-
-  function getPlatformSpoofer(userId, accountId) {
-    if (!owned(accountId)) return null;
-
-    const saved = setting(accountId, 'platformSpoofer') ?? {};
-
-    return {
-      profile: typeof saved.profile === 'string' ? saved.profile : saved.vr === true ? 'vr' : null,
-      lastToggleAt: Number.isFinite(saved.lastToggleAt) ? saved.lastToggleAt : 0,
-    };
-  }
-
-  function savePlatformSpoofer(userId, accountId, patch) {
-    const saved = setting(accountId, 'platformSpoofer') ?? {};
-
-    setSetting(accountId, 'platformSpoofer', {
-      ...saved,
-      ...(typeof patch.profile === 'string' || patch.profile === null ? { profile: patch.profile } : {}),
-      ...(Number.isFinite(patch.lastToggleAt) ? { lastToggleAt: patch.lastToggleAt } : {}),
-    });
-  }
-
-  return {
-    list,
-    every,
-    save,
-    getToken,
-    rename,
-    remove,
-    getRichPresence,
-    saveRichPresence,
-    getStatusRotation,
-    saveStatusRotation,
-    getPlatformSpoofer,
-    savePlatformSpoofer,
-    getProfilePrivacy,
-    saveProfilePrivacy,
-    getWatcher,
-    saveWatcher,
-    getFarmCall,
-    saveFarmCall,
-    getBadgeFarm,
-    saveBadgeFarm,
-  };
+  return { list, every, save, getToken, remove, rename };
 }
 
-module.exports = { MAX_ACCOUNTS, createStore, ...createStore(path.join(__dirname, '..', 'db')) };
+module.exports = { MAX_ACCOUNTS, ...createStore(path.join(__dirname, '..', 'db')) };

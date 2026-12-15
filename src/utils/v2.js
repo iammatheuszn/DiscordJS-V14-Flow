@@ -8,10 +8,7 @@ const {
   ButtonBuilder,
   ButtonStyle,
   ContainerBuilder,
-  MediaGalleryBuilder,
-  MediaGalleryItemBuilder,
   MessageFlags,
-  SectionBuilder,
   SeparatorBuilder,
   SeparatorSpacingSize,
   TextDisplayBuilder,
@@ -22,13 +19,9 @@ const emojis = require('./emojis');
 
 const V2 = MessageFlags.IsComponentsV2;
 const MEDIA = path.join(__dirname, '..', 'assets', 'media');
-
 const BLURPLE = 0x5865f2;
 const RED = 0xed4245;
-
-const FILES = {
-  flow: 'flow.webp',
-};
+const FILES = { flow: 'flow.webp' };
 
 function text(content) {
   return new TextDisplayBuilder().setContent(content);
@@ -55,18 +48,6 @@ function file(key) {
   return { name, attachment: new AttachmentBuilder(source, { name }) };
 }
 
-function banner(key, description = '') {
-  const asset = file(key);
-
-  if (!asset) return { item: null, file: null };
-
-  const item = new MediaGalleryItemBuilder().setURL(`attachment://${asset.name}`);
-
-  if (description) item.setDescription(description);
-
-  return { item, file: asset.attachment };
-}
-
 function thumbFile(key, description = '') {
   const asset = file(key);
 
@@ -77,14 +58,6 @@ function thumbFile(key, description = '') {
   if (description) builder.setDescription(description);
 
   return { builder, file: asset.attachment };
-}
-
-function thumbnail(url, description) {
-  const builder = new ThumbnailBuilder().setURL(url);
-
-  if (description) builder.setDescription(description);
-
-  return new SectionBuilder().setThumbnailAccessory(builder);
 }
 
 function button({ customId = null, label = '', emoji = null, style = ButtonStyle.Secondary, url = null, disabled = false }) {
@@ -102,12 +75,6 @@ function button({ customId = null, label = '', emoji = null, style = ButtonStyle
   return builder;
 }
 
-function gallery(container, media) {
-  if (media.item) container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(media.item));
-
-  return container;
-}
-
 function payload(container, { ephemeral = false, media = null } = {}) {
   const files = [];
 
@@ -122,14 +89,6 @@ function payload(container, { ephemeral = false, media = null } = {}) {
     flags: V2 | (ephemeral ? MessageFlags.Ephemeral : 0),
     allowedMentions: { parse: [] },
   };
-}
-
-function notice(color, title, description, { ephemeral = true } = {}) {
-  const container = new ContainerBuilder().setAccentColor(color)
-    .addTextDisplayComponents(text(`## ${title}`))
-    .addTextDisplayComponents(text(description));
-
-  return payload(container, { ephemeral });
 }
 
 function noticeBox({ title, description, accent = null, ephemeral = true, footer = null } = {}) {
@@ -149,16 +108,10 @@ module.exports = {
   BLURPLE,
   RED,
   V2,
-  banner,
   button,
   divider,
-  file,
-  gallery,
-  notice,
-  noticeBox,
   payload,
   row,
   text,
   thumbFile,
-  thumbnail,
 };

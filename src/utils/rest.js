@@ -50,4 +50,4 @@ function describe(status, data) {
   return `A Discord recusou a ação (HTTP ${status}).`;
 }
 
-module.exports = { api, describe, API, USER_AGENT };
+module.exports = { api, describe };

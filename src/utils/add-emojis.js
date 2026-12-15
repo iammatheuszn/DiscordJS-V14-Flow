@@ -93,4 +93,4 @@ if (require.main === module) {
     .finally(() => client.destroy());
 }
 
-module.exports = { add, assets };
+module.exports = { add };

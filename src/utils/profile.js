@@ -3,14 +3,8 @@
 const rest = require('./rest');
 
 const DISCORD_EPOCH = 1420070400000;
-
-function nitroLabel(type) {
-  if (type === 1) return 'nitro classic';
-  if (type === 2) return 'nitro';
-  if (type === 3) return 'nitro basic';
-
-  return 'nenhum';
-}
+const premiumCache = new Map();
+const PREMIUM_TTL = 5 * 60 * 1000;
 
 function createdAt(id) {
   try {
@@ -38,9 +32,6 @@ async function balance(token) {
   return Number.isFinite(value) && value >= 0 ? Math.floor(value) : null;
 }
 
-const premiumCache = new Map();
-const PREMIUM_TTL = 5 * 60 * 1000;
-
 async function premium(token) {
   const cached = premiumCache.get(token);
 
@@ -53,7 +44,6 @@ async function premium(token) {
   const value = Number(me.data?.premium_type) > 0;
 
   premiumCache.set(token, { value, at: Date.now() });
-
   return value;
 }
 
@@ -70,12 +60,9 @@ async function profile(token) {
     username: me.data.username,
     displayName: me.data.global_name || me.data.globalName || me.data.username,
     avatar: avatarUrl(me.data),
-    email: typeof me.data.email === 'string' && me.data.email ? me.data.email : null,
-    premium: Number(me.data.premium_type) > 0,
-    nitro: nitroLabel(me.data.premium_type),
     createdAt: createdAt(me.data.id),
     orbs,
   };
 }
 
-module.exports = { balance, createdAt, nitroLabel, premium, profile };
+module.exports = { balance, premium, profile };

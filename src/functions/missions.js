@@ -395,9 +395,9 @@ function finishLog(view, snapshot) {
   view.log.finish(broken || aborted ? 'failed' : 'done', detail).catch(() => {});
 }
 
-async function syncView(view, { force = false, freshBalance = false } = {}) {
+async function syncView(view, { freshBalance = false } = {}) {
   if (!view.message || !view.ready) return;
-  if (view.syncing && !force) {
+  if (view.syncing) {
     view.pending = true;
     return;
   }
@@ -488,7 +488,7 @@ async function load(interaction) {
   view.stats = history.stats(saved.account.id);
   syncSelection(view);
 
-  return { view, data };
+  return { view };
 }
 
 async function screen(interaction) {
@@ -509,7 +509,6 @@ async function screen(interaction) {
     return farm(active, view);
   }
 
-  view.farm = null;
   view.final = null;
   view.finalBalance = null;
 

@@ -184,10 +184,5 @@ module.exports = {
   channelOf,
   setChannel,
   setPanel,
-  panelUrl,
-  TOOLS,
-  RUNNING,
-  DONE,
-  FAILED,
   PRIVATE,
 };

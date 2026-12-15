@@ -157,10 +157,6 @@ async function submit(interaction) {
 
 module.exports = {
   MODAL,
-  TOKEN_FIELD,
-  admin,
-  connected,
-  invalidToken,
   loginRequired,
   modal,
   submit,

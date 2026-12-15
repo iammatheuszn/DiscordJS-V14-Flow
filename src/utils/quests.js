@@ -234,37 +234,23 @@ function questSnapshot(quest) {
     id: quest.id,
     name: quest.name,
     game: quest.game,
-    kind: quest.kind,
-    image: quest.image,
     progress: quest.progress ?? 0,
     target: quest.target ?? 0,
-    stage: quest.stage ?? 'running',
   };
 }
 
 function snapshot(run) {
-  const activeQuests = [...run.active.values()].map(questSnapshot);
-  const primary = activeQuests[0] ?? null;
-
   return {
     active: !run.finished,
     stopping: run.stopping,
-    index: run.index,
     total: run.queue.length,
     parallel: run.parallel,
-    name: primary?.name ?? null,
-    game: primary?.game ?? null,
-    kind: primary?.kind ?? null,
-    image: primary?.image ?? null,
-    progress: primary?.progress ?? 0,
-    target: primary?.target ?? 0,
-    stage: run.stage,
     startedAt: run.startedAt,
     error: run.error,
     completed: run.completed,
     failed: run.failed,
     aborted: run.aborted,
-    activeQuests,
+    activeQuests: [...run.active.values()].map(questSnapshot),
     results: run.results.slice(-20),
     finished: run.finished,
   };
@@ -274,14 +260,6 @@ function status(accountId) {
   const run = runs.get(accountId);
 
   return run ? snapshot(run) : null;
-}
-
-function update(accountId, onUpdate) {
-  const run = runs.get(accountId);
-
-  if (run) run.onUpdate = onUpdate;
-
-  return Boolean(run);
 }
 
 async function step(run, quest) {
@@ -316,8 +294,6 @@ async function finish(run, quest) {
 async function questRun(run, quest) {
   if (run.stopping) return;
 
-  run.index += 1;
-  quest.stage = 'preparing';
   run.active.set(quest.id, quest);
   history.attempt(run.accountId);
   notify(run);
@@ -327,8 +303,6 @@ async function questRun(run, quest) {
 
     quest.watchStart = Date.now();
     quest.watchBase = quest.progress;
-    quest.stage = 'running';
-    run.stage = 'running';
     notify(run);
 
     let attempts = 0;
@@ -394,7 +368,6 @@ async function loop(run) {
 
   if (guard?.blocked) {
     run.error = `Falha: esta conta está com missões suspensas até ${day(guard.blocked)}.`;
-    run.stage = 'error';
     run.finished = true;
     notify(run);
 
@@ -409,10 +382,6 @@ async function loop(run) {
   );
 
   await Promise.all(workers);
-
-  if (run.stopping) run.stage = 'stopped';
-  else if (run.failed > 0) run.stage = 'error';
-  else run.stage = 'done';
 
   run.finished = true;
   notify(run);
@@ -434,10 +403,8 @@ function start({ userId, accountId, queue, parallel = 1, onUpdate = null }) {
     token,
     queue: unique.map((quest) => ({ ...quest })),
     nextIndex: 0,
-    index: 0,
     active: new Map(),
     results: [],
-    stage: 'preparing',
     startedAt: Date.now(),
     error: null,
     completed: 0,
@@ -452,7 +419,6 @@ function start({ userId, accountId, queue, parallel = 1, onUpdate = null }) {
   runs.set(accountId, run);
   loop(run).catch((error) => {
     run.error = detail(error);
-    run.stage = 'error';
     run.finished = true;
     notify(run);
 
@@ -467,20 +433,9 @@ function stop(accountId) {
   if (!run) return null;
 
   run.stopping = true;
-  run.stage = 'stopping';
   notify(run);
 
   return snapshot(run);
 }
 
-function forget(accountId) {
-  const run = runs.get(accountId);
-
-  if (!run) return;
-
-  run.stopping = true;
-  run.finished = true;
-  runs.delete(accountId);
-}
-
-module.exports = { list, enroll, start, stop, status, update, forget, detail, MAX_ATTEMPTS };
+module.exports = { list, start, stop, status, detail };
