@@ -20,18 +20,16 @@ function panel(guildId, { ephemeral = true, notice = '' } = {}) {
 
   const select = new ChannelSelectMenuBuilder()
     .setCustomId(`${CUSTOM}channel`)
-    .setPlaceholder('Canal de notificação')
+    .setPlaceholder('Canal de logs')
     .setChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
     .setMinValues(1)
     .setMaxValues(1);
-
-  if (channelId) select.setDefaultChannels(channelId);
 
   const container = new ContainerBuilder()
     .addTextDisplayComponents(v2.text('# Configurar'))
     .addSeparatorComponents(v2.divider())
     .addTextDisplayComponents(v2.text([
-      'Escolha o canal onde a Flow publica as notificações das missões.',
+      'Escolha o canal onde a Flow publica o log das missões concluídas.',
       current,
       ...(notice ? [notice] : []),
     ].join('\n')))

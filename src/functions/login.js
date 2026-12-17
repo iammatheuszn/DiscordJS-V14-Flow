@@ -17,7 +17,7 @@ const profileStore = require('../utils/profile');
 const rest = require('../utils/rest');
 const v2 = require('../utils/v2');
 const config = require('./config');
-const { plainNoticePayload } = require('./painel-principal');
+const { noticePayload, plainNoticePayload } = require('./painel-principal');
 
 const MODAL = 'flow:modal:connect';
 const TOKEN_FIELD = 'flow:modal:connect:token';
@@ -110,12 +110,10 @@ async function submit(interaction) {
 
   if (value.toLowerCase() === 'configurar') {
     if (!admin(interaction) || !interaction.guildId) {
-      return interaction.reply(invalidToken());
-    }
-
-    if (fromEphemeral(interaction)) {
-      await interaction.deferUpdate();
-      return interaction.editReply(config.panel(interaction.guildId));
+      return interaction.reply(noticePayload({
+        title: 'Sem permissão',
+        description: 'Apenas administradores podem configurar a Flow.',
+      }, { ephemeral: true }));
     }
 
     return interaction.reply(config.panel(interaction.guildId));
