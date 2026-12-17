@@ -9,6 +9,7 @@ Farm de missões do Discord pelo token da conta. O bot mostra as quests disponí
 - `Auto Quest` mostra a conta, o histórico, as missões e o farm atual.
 - Dá pra rodar mais de uma missão ao mesmo tempo, de 1x até 50x.
 - O painel atualiza a cada 5 segundos.
+- Cada missão concluída publica uma notificação em imagem no canal configurado.
 
 ## Antes de rodar
 
@@ -62,6 +63,18 @@ No Windows também dá pra usar `iniciar.bat`.
 6. Acompanhe em `Farm em andamento`. Se quiser parar, use `Parar`.
 
 No fim aparece `Farm finalizado`, com os resultados e a diferença de Orbs. O acompanhamento fica só no painel privado.
+
+## Configurar notificações
+
+1. Abra o painel e clique em `Conectar`.
+2. Digite `configurar` no campo de token e envie.
+3. Escolha o canal no seletor `Canal de logs`.
+
+Só o dono (`ownerId`) e administradores abrem essa tela. O botão `Voltar` retorna ao painel.
+
+A cada missão concluída, o bot envia uma imagem no canal: nome da missão, apelido e avatar de quem iniciou o farm, com o horário de Brasília. A mensagem é só a imagem, sem texto, embed ou botões.
+
+O canal fica salvo por servidor em `src/db/notifications.json`. Sem canal configurado, nenhuma notificação é enviada.
 
 ## Segurança
 
