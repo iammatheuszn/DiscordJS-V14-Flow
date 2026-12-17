@@ -11,6 +11,7 @@ const {
 
 const accounts = require('../utils/accounts-store');
 const history = require('../utils/quest-history');
+const notification = require('../utils/notification');
 const profileStore = require('../utils/profile');
 const quests = require('../utils/quests');
 const v2 = require('../utils/v2');
@@ -59,6 +60,8 @@ function viewOf(userId) {
       startOrbs: null,
       message: null,
       timer: null,
+      notified: new Set(),
+      notify: null,
       syncing: false,
       pending: false,
       ready: false,
@@ -580,6 +583,15 @@ async function parallel(interaction) {
 function snapshot(view, value) {
   view.latest = value;
 
+  if (Array.isArray(value.results) && view.notify) {
+    for (const result of value.results) {
+      if (result.status !== 'done' || view.notified.has(result.id)) continue;
+
+      view.notified.add(result.id);
+      notification.questDone(view.notify, { quest: result.name }).catch(() => {});
+    }
+  }
+
   if (!value.finished) return;
 
   view.final = value;
@@ -642,6 +654,18 @@ async function start(interaction) {
   view.ready = false;
   view.finalBalance = null;
   view.startOrbs = view.profile?.orbs ?? null;
+  view.notified = new Set();
+
+  const member = interaction.guild
+    ? await interaction.guild.members.fetch(interaction.user.id).catch(() => null)
+    : null;
+
+  view.notify = {
+    client: interaction.client,
+    guildId: interaction.guildId,
+    username: member?.displayName ?? interaction.user.displayName ?? interaction.user.username,
+    avatar: interaction.user.displayAvatarURL({ extension: 'png', size: 128 }),
+  };
 
   let current;
 
